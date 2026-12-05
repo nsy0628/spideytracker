@@ -29,6 +29,15 @@ OTHER_FEATURES = [
     "visibility_m", "crowd_density_score",
 ]
 # 사용할 열만 고르고 중복을 제거한다. 정답과 행 식별자는 모델에 전달하지 않는다.
+# 제외하는 열은 다음과 같다.
+# - is_verified와 verification_status는 정답 정보다. is_verified만 학습 정답으로 쓴다.
+# - sighting_id는 행 식별자이고 split은 데이터 분할에만 사용한다.
+# - unique_source_count는 witness_count와 거의 같은 정보를 담아 제외한다.
+# - borough와 h3_cell은 제외하고, district의 원-핫과 위도·경도를 사용한다.
+# - nearest_crime_id는 빼고, 범죄 유무·거리·시간 차는 사용한다.
+# - mean_photo_quality는 빼고, 사진 존재 여부인 photo_evidence를 사용한다.
+# - tracker_confidence는 이 기준 모델에서 사용하지 않는다.
+# timestamp는 아래 함수에서 시간의 sin/cos 두 열을 만드는 데만 사용한다.
 INPUT_COLUMNS = list(dict.fromkeys(CATEGORICAL + STRUCTURAL_MISSING + LOG_COLUMNS + OTHER_FEATURES))
 
 
@@ -39,6 +48,7 @@ def make_features(reports, columns=None):
     hour = reports["timestamp"].dt.hour
     features["hour_sin"] = np.sin(2 * np.pi * hour / 24)
     features["hour_cos"] = np.cos(2 * np.pi * hour / 24)
+    # 0 대체는 이 기준 분류기의 입력 표현이다. 5% 누락 실험의 복원 과정은 별도다.
     features[STRUCTURAL_MISSING] = features[STRUCTURAL_MISSING].fillna(0)
     features[LOG_COLUMNS] = np.log1p(features[LOG_COLUMNS])
     features = pd.get_dummies(features, columns=CATEGORICAL, dtype=float).astype(float)
